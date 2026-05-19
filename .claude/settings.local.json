@@ -2,7 +2,9 @@
   "permissions": {
     "allow": [
       "Bash(Get-ChildItem -Path \"C:\\\\Project\\\\test-0518\" -Force)",
-      "Bash(Select-Object -Property Name, FullName, PSIsContainer)"
+      "Bash(Select-Object -Property Name, FullName, PSIsContainer)",
+      "PowerShell(pip install *)",
+      "Bash(python *)"
     ]
   }
 }

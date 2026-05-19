@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI News Dashboard</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0d0d14;
+      --surface:   #13131f;
+      --border:    #1e1e32;
+      --border-hi: #6366f1;
+      --accent1:   #6366f1;
+      --accent2:   #8b5cf6;
+      --txt1:      #f1f5f9;
+      --txt2:      #94a3b8;
+      --txt3:      #475569;
+      --red:       #ef4444;
+      --card-glow: 0 0 0 1px rgba(99,102,241,.2), 0 6px 24px rgba(99,102,241,.1);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--txt1);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
+
+    /* ── HEADER ── */
+    header {
+      background: linear-gradient(135deg, #0f0f1e 0%, #111124 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 1.1rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(12px);
+    }
+
+    .logo { display: flex; align-items: center; gap: .75rem; }
+
+    .logo-icon {
+      width: 38px; height: 38px;
+      background: linear-gradient(135deg, var(--accent1), var(--accent2));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.15rem;
+      box-shadow: 0 0 16px rgba(99,102,241,.4);
+    }
+
+    h1 {
+      font-size: 1.3rem; font-weight: 700;
+      background: linear-gradient(135deg, #a5b4fc, #c4b5fd);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .header-right { display: flex; align-items: center; gap: .75rem; }
+
+    .date-badge {
+      background: #111124;
+      border: 1px solid var(--border);
+      padding: .35rem .9rem;
+      border-radius: 20px;
+      font-size: .8rem;
+      color: var(--txt2);
+    }
+
+    .btn {
+      border: none; cursor: pointer; font-weight: 600;
+      font-size: .82rem; border-radius: 8px;
+      padding: .48rem 1.1rem;
+      display: flex; align-items: center; gap: .4rem;
+      transition: opacity .15s, transform .1s;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent1), var(--accent2));
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { opacity: .88; }
+
+    .spin { display: inline-block; animation: spin .7s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── LAYOUT ── */
+    .container { max-width: 1080px; margin: 0 auto; padding: 1.75rem 2rem; }
+
+    /* ── TABS ── */
+    .tabs {
+      display: flex; gap: .25rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 1.75rem;
+    }
+
+    .tab {
+      padding: .65rem 1.4rem;
+      cursor: pointer;
+      font-size: .88rem; font-weight: 500;
+      color: var(--txt3);
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      transition: color .15s, border-color .15s;
+      user-select: none;
+    }
+    .tab:hover { color: var(--txt2); }
+    .tab.active { color: #a5b4fc; border-bottom-color: var(--accent1); }
+
+    .pane { display: none; }
+    .pane.active { display: block; }
+
+    /* ── NEWS CARDS ── */
+    .news-list { display: flex; flex-direction: column; gap: .9rem; }
+
+    .news-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 1.1rem 1.3rem;
+      display: flex; align-items: flex-start; gap: 1.1rem;
+      text-decoration: none; color: inherit;
+      transition: border-color .2s, box-shadow .2s, transform .2s;
+      position: relative;
+    }
+    .news-card::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(99,102,241,.04), transparent);
+      opacity: 0; transition: opacity .2s;
+      pointer-events: none;
+    }
+    .news-card:hover {
+      border-color: var(--border-hi);
+      box-shadow: var(--card-glow);
+      transform: translateY(-2px);
+    }
+    .news-card:hover::before { opacity: 1; }
+
+    .rank {
+      min-width: 30px; height: 30px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--accent1), var(--accent2));
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: .8rem; color: #fff;
+      flex-shrink: 0; margin-top: 2px;
+    }
+
+    .thumb {
+      width: 96px; height: 66px;
+      object-fit: cover; border-radius: 8px;
+      flex-shrink: 0; background: #1a1a30;
+    }
+
+    .card-body { flex: 1; min-width: 0; }
+
+    .card-tags { display: flex; align-items: center; gap: .5rem; margin-bottom: .35rem; flex-wrap: wrap; }
+
+    .tag-breaking {
+      background: var(--red); color: #fff;
+      font-size: .66rem; font-weight: 700;
+      padding: .12rem .45rem; border-radius: 4px;
+      text-transform: uppercase; letter-spacing: .06em;
+    }
+
+    .tag-source {
+      background: #1a1a2e; border: 1px solid #2d2d50;
+      color: var(--txt2);
+      font-size: .74rem; padding: .12rem .5rem; border-radius: 4px;
+    }
+
+    .card-title {
+      font-size: .97rem; font-weight: 600;
+      color: var(--txt1); line-height: 1.4;
+      margin-bottom: .3rem;
+    }
+
+    .card-desc {
+      font-size: .82rem; color: var(--txt3); line-height: 1.55;
+      margin-bottom: .45rem;
+      display: -webkit-box;
+      -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .card-time { font-size: .75rem; color: var(--txt3); }
+
+    /* ── SCORE BAR ── */
+    .score-bar-wrap {
+      margin-top: .55rem;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .score-bar-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: .3rem;
+    }
+
+    .score-label {
+      font-size: .68rem;
+      color: var(--txt3);
+      text-transform: uppercase;
+      letter-spacing: .06em;
+    }
+
+    .score-toggle-right {
+      display: flex;
+      align-items: center;
+      gap: .3rem;
+    }
+
+    .score-value {
+      font-size: .68rem;
+      color: #a5b4fc;
+      font-weight: 600;
+    }
+
+    .score-chevron {
+      font-size: .62rem;
+      color: var(--txt3);
+      display: inline-block;
+      transition: transform .2s;
+    }
+
+    .score-bar-wrap.expanded .score-chevron {
+      transform: rotate(180deg);
+    }
+
+    .score-bar-track {
+      width: 100%;
+      height: 3px;
+      background: var(--border);
+      border-radius: 2px;
+    }
+
+    .score-bar-fill {
+      height: 100%;
+      border-radius: 2px;
+      background: linear-gradient(90deg, var(--accent1), var(--accent2));
+    }
+
+    .score-bar-fill.color-red    { background: #ef4444; }
+    .score-bar-fill.color-orange { background: #f97316; }
+    .score-bar-fill.color-green  { background: #22c55e; }
+
+    /* ── SCORECARD (expanded) ── */
+    .score-card {
+      display: none;
+      flex-direction: column;
+      gap: .32rem;
+      margin-top: .6rem;
+      padding: .6rem .75rem;
+      background: rgba(99,102,241,.06);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    .score-bar-wrap.expanded .score-card {
+      display: flex;
+    }
+
+    .score-card-row {
+      display: grid;
+      grid-template-columns: 5rem 1fr 2.8rem;
+      align-items: center;
+      gap: .55rem;
+    }
+
+    .score-card-label {
+      font-size: .72rem;
+      color: var(--txt2);
+    }
+
+    .score-mini-track {
+      height: 3px;
+      background: var(--border);
+      border-radius: 2px;
+    }
+
+    .score-mini-fill {
+      height: 100%;
+      border-radius: 2px;
+      background: linear-gradient(90deg, var(--accent1), var(--accent2));
+    }
+
+    .score-mini-fill.color-red    { background: #ef4444; }
+    .score-mini-fill.color-orange { background: #f97316; }
+    .score-mini-fill.color-green  { background: #22c55e; }
+
+    .score-card-val {
+      font-size: .72rem;
+      color: #a5b4fc;
+      font-weight: 600;
+      text-align: right;
+    }
+
+    .score-card-total {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: .25rem;
+      padding-top: .35rem;
+      border-top: 1px solid var(--border);
+      font-size: .72rem;
+      color: var(--txt3);
+      text-transform: uppercase;
+      letter-spacing: .05em;
+    }
+
+    .score-card-total .score-total-val {
+      color: #a5b4fc;
+      font-weight: 700;
+      font-size: .78rem;
+      letter-spacing: 0;
+      text-transform: none;
+    }
+
+    /* ── CATEGORY FILTER ── */
+    .cat-filter {
+      display: flex; flex-wrap: wrap; gap: .4rem;
+      margin-bottom: 1.2rem;
+    }
+
+    .cat-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--txt2);
+      font-size: .78rem; font-weight: 500;
+      padding: .3rem .8rem;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: border-color .15s, color .15s, background .15s;
+    }
+    .cat-btn:hover { border-color: var(--accent1); color: var(--txt1); }
+    .cat-btn.active { background: var(--accent1); border-color: var(--accent1); color: #fff; }
+
+    /* ── CATEGORY BADGE ON CARD ── */
+    .tag-cat {
+      background: rgba(99,102,241,.14);
+      border: 1px solid rgba(99,102,241,.3);
+      color: #a5b4fc;
+      font-size: .66rem; font-weight: 600;
+      padding: .1rem .45rem; border-radius: 4px;
+      cursor: pointer;
+      text-transform: uppercase; letter-spacing: .04em;
+      transition: background .12s;
+    }
+    .tag-cat:hover { background: rgba(99,102,241,.3); }
+
+    /* ── HISTORY ── */
+    .history-layout {
+      display: grid;
+      grid-template-columns: 200px 1fr;
+      gap: 1.25rem;
+      align-items: start;
+    }
+
+    .date-sidebar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: .9rem;
+      position: sticky;
+      top: 80px;
+    }
+
+    .date-sidebar h3 {
+      font-size: .72rem;
+      text-transform: uppercase;
+      letter-spacing: .1em;
+      color: var(--txt3);
+      margin-bottom: .65rem;
+      padding: 0 .3rem;
+    }
+
+    .date-item {
+      padding: .5rem .7rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: .84rem;
+      color: var(--txt2);
+      transition: background .12s, color .12s;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .date-item:hover { background: #1a1a2e; color: var(--txt1); }
+    .date-item.active { background: #1a1a2e; color: #a5b4fc; font-weight: 600; }
+
+    /* ── STATES ── */
+    .state-msg {
+      text-align: center; padding: 3.5rem 1rem;
+      color: var(--txt3); font-size: .92rem;
+    }
+    .state-msg .icon { font-size: 2rem; margin-bottom: .75rem; }
+
+    .error-banner {
+      background: #160a0a;
+      border: 1px solid #5a1a1a;
+      color: #fca5a5;
+      padding: .9rem 1.2rem;
+      border-radius: 10px;
+      font-size: .87rem;
+      margin-bottom: 1rem;
+    }
+
+    .loader {
+      display: inline-block;
+      width: 18px; height: 18px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent1);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      vertical-align: middle;
+      margin-right: .4rem;
+    }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 720px) {
+      header { padding: 1rem; }
+      .container { padding: 1rem; }
+      .thumb { display: none; }
+      .history-layout { grid-template-columns: 1fr; }
+      .date-sidebar { position: static; }
+      h1 { font-size: 1.1rem; }
+      .date-badge { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">⚡</div>
+    <h1>AI News Dashboard</h1>
+  </div>
+  <div class="header-right">
+    <span class="date-badge" id="dateBadge"></span>
+    <button class="btn btn-primary" id="refreshBtn" onclick="refreshNews()">
+      <span id="refreshIcon">↻</span> Refresh
+    </button>
+  </div>
+</header>
+
+<div class="container">
+  <div class="tabs">
+    <div class="tab active" data-tab="today" onclick="switchTab('today')">Today's Top 5</div>
+    <div class="tab"        data-tab="history" onclick="switchTab('history')">History</div>
+  </div>
+
+  <div class="pane active" id="pane-today">
+    <div id="today-content"></div>
+  </div>
+
+  <div class="pane" id="pane-history">
+    <div class="history-layout">
+      <div class="date-sidebar">
+        <h3>Past dates</h3>
+        <div id="date-list"><span class="loader"></span></div>
+      </div>
+      <div id="history-content">
+        <div class="state-msg"><div class="icon">📅</div>Select a date to view news</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── State ─────────────────────────────────────────────────────────────
+  let todayArticles = [];
+  let historyArticles = [];
+  let activeCategoryToday = 'All';
+  let activeCategoryHistory = 'All';
+  let historyLoaded = false;
+
+  // ── Helpers ──────────────────────────────────────────────────────────
+  function esc(s) {
+    if (!s) return '';
+    return String(s)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function fmtRelTime(iso) {
+    if (!iso) return '';
+    try {
+      const diff = Date.now() - new Date(iso).getTime();
+      const m = Math.floor(diff / 60000);
+      if (m < 1)   return 'just now';
+      if (m < 60)  return `${m}m ago`;
+      const h = Math.floor(m / 60);
+      if (h < 24)  return `${h}h ago`;
+      return new Date(iso).toLocaleDateString('en-US', {month:'short', day:'numeric'});
+    } catch { return ''; }
+  }
+
+  function fmtDate(d) {
+    try {
+      return new Date(d + 'T12:00:00').toLocaleDateString('en-US',
+        {weekday:'short', month:'short', day:'numeric', year:'numeric'});
+    } catch { return d; }
+  }
+
+  // ── Categories ────────────────────────────────────────────────────────
+  function getCategories(articles) {
+    const cats = new Set();
+    articles.forEach(a => (a.categories || []).forEach(c => cats.add(c)));
+    return Array.from(cats).sort();
+  }
+
+  function renderCategoryBar(articles, active, ctx) {
+    const cats = getCategories(articles);
+    if (cats.length < 2) return '';
+    return `<div class="cat-filter">${
+      ['All', ...cats].map(c =>
+        `<button class="cat-btn${c === active ? ' active' : ''}" onclick="setCategory('${ctx}','${c}')">${c}</button>`
+      ).join('')
+    }</div>`;
+  }
+
+  function setCategory(ctx, cat) {
+    if (ctx === 'today') {
+      activeCategoryToday = cat;
+      renderToday();
+    } else {
+      activeCategoryHistory = cat;
+      renderHistoryContent();
+    }
+  }
+
+  function setActiveFromBadge(cat) {
+    const ctx = document.getElementById('pane-today').classList.contains('active') ? 'today' : 'history';
+    setCategory(ctx, cat);
+  }
+
+  // ── Score bar ─────────────────────────────────────────────────────────
+  function toggleScoreCard(e, el) {
+    e.preventDefault();
+    e.stopPropagation();
+    el.classList.toggle('expanded');
+  }
+
+  function renderScoreBar(a) {
+    if (a.score == null) return '';
+    const b = a.score_breakdown || {};
+    const pct = Math.min(100, Math.round((a.score || 0) * 100));
+    const fmt = v => (typeof v === 'number' ? v.toFixed(2) : '—');
+    const hasBreakdown = b.impact !== undefined;
+
+    const totalColorClass = `color-${a.score_color || 'green'}`;
+    const cc = a.component_colors || {};
+    const ccls = k => `color-${cc[k] || 'green'}`;
+
+    const scorecard = hasBreakdown ? `
+      <div class="score-card">
+        <div class="score-card-row">
+          <span class="score-card-label">Impact</span>
+          <div class="score-mini-track"><div class="score-mini-fill ${ccls('impact')}" style="width:${Math.min(100,Math.round((b.impact||0)*100))}%"></div></div>
+          <span class="score-card-val">${fmt(b.impact)}</span>
+        </div>
+        <div class="score-card-row">
+          <span class="score-card-label">Category</span>
+          <div class="score-mini-track"><div class="score-mini-fill ${ccls('category')}" style="width:${Math.min(100,Math.round((b.category||0)*100))}%"></div></div>
+          <span class="score-card-val">${fmt(b.category)}</span>
+        </div>
+        <div class="score-card-row">
+          <span class="score-card-label">Source</span>
+          <div class="score-mini-track"><div class="score-mini-fill ${ccls('source')}" style="width:${Math.min(100,Math.round((b.source||0)*100))}%"></div></div>
+          <span class="score-card-val">${fmt(b.source)}</span>
+        </div>
+        <div class="score-card-row">
+          <span class="score-card-label">Recency</span>
+          <div class="score-mini-track"><div class="score-mini-fill ${ccls('recency')}" style="width:${Math.min(100,Math.round((b.recency||0)*100))}%"></div></div>
+          <span class="score-card-val">${fmt(b.recency)}</span>
+        </div>
+        <div class="score-card-total">
+          <span>Total</span>
+          <span class="score-total-val">${fmt(a.score)}</span>
+        </div>
+      </div>` : '';
+
+    return `<div class="score-bar-wrap" onclick="toggleScoreCard(event, this)">
+      <div class="score-bar-header">
+        <span class="score-label">Impact Score</span>
+        <span class="score-toggle-right">
+          <span class="score-value">${fmt(a.score)}</span>
+          ${hasBreakdown ? '<span class="score-chevron">▾</span>' : ''}
+        </span>
+      </div>
+      <div class="score-bar-track">
+        <div class="score-bar-fill ${totalColorClass}" style="width:${pct}%"></div>
+      </div>
+      ${scorecard}
+    </div>`;
+  }
+
+  // ── Render ────────────────────────────────────────────────────────────
+  function renderCardList(articles) {
+    if (!articles || articles.length === 0) {
+      return `<div class="state-msg"><div class="icon">🤖</div>No articles match this filter.</div>`;
+    }
+    return `<div class="news-list">${articles.map((a, i) => `
+      <a class="news-card" href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">
+        <div class="rank">#${a.rank || i + 1}</div>
+        ${a.image_url
+          ? `<img class="thumb" src="${esc(a.image_url)}" alt="" loading="lazy" onerror="this.style.display='none'">`
+          : ''}
+        <div class="card-body">
+          <div class="card-tags">
+            ${a.rank === 1 ? '<span class="tag-breaking">Breaking</span>' : ''}
+            ${a.source ? `<span class="tag-source">${esc(a.source)}</span>` : ''}
+            ${(a.categories || []).map(c =>
+              `<button class="tag-cat" onclick="event.preventDefault();setActiveFromBadge('${c}')">${c}</button>`
+            ).join('')}
+          </div>
+          <div class="card-title">${esc(a.title)}</div>
+          ${a.description ? `<div class="card-desc">${esc(a.description)}</div>` : ''}
+          <div class="card-time">${fmtRelTime(a.published_at)}</div>
+          ${renderScoreBar(a)}
+        </div>
+      </a>
+    `).join('')}</div>`;
+  }
+
+  function renderToday() {
+    const el = document.getElementById('today-content');
+    const filtered = activeCategoryToday === 'All'
+      ? todayArticles
+      : todayArticles.filter(a => (a.categories || []).includes(activeCategoryToday));
+    el.innerHTML = renderCategoryBar(todayArticles, activeCategoryToday, 'today') + renderCardList(filtered);
+  }
+
+  function renderHistoryContent() {
+    const el = document.getElementById('history-content');
+    if (!historyArticles.length) {
+      el.innerHTML = `<div class="state-msg"><div class="icon">🤖</div>No news found for this date.</div>`;
+      return;
+    }
+    const filtered = activeCategoryHistory === 'All'
+      ? historyArticles
+      : historyArticles.filter(a => (a.categories || []).includes(activeCategoryHistory));
+    el.innerHTML = renderCategoryBar(historyArticles, activeCategoryHistory, 'history') + renderCardList(filtered);
+  }
+
+  // ── Tab switching ─────────────────────────────────────────────────────
+  function switchTab(name) {
+    document.querySelectorAll('.tab').forEach(t =>
+      t.classList.toggle('active', t.dataset.tab === name));
+    document.querySelectorAll('.pane').forEach(p =>
+      p.classList.toggle('active', p.id === 'pane-' + name));
+    if (name === 'history' && !historyLoaded) loadHistory();
+  }
+
+  // ── Today ─────────────────────────────────────────────────────────────
+  async function loadToday() {
+    const el = document.getElementById('today-content');
+    el.innerHTML = `<div class="state-msg"><span class="loader"></span>Loading today's AI news…</div>`;
+    try {
+      const res  = await fetch('/api/news/today');
+      const data = await res.json();
+      todayArticles = data.articles || [];
+      activeCategoryToday = 'All';
+      renderToday();
+    } catch (e) {
+      el.innerHTML = `<div class="error-banner">Failed to load: ${esc(e.message)}</div>`;
+    }
+  }
+
+  // ── Refresh ───────────────────────────────────────────────────────────
+  async function refreshNews() {
+    const btn  = document.getElementById('refreshBtn');
+    const icon = document.getElementById('refreshIcon');
+    btn.disabled = true;
+    icon.classList.add('spin');
+    try {
+      const res = await fetch('/api/news/refresh', { method: 'POST' });
+      if (res.ok) {
+        historyLoaded = false;
+        document.getElementById('date-list').innerHTML = '<span class="loader"></span>';
+        await loadToday();
+      } else {
+        const d = await res.json();
+        document.getElementById('today-content').innerHTML =
+          `<div class="error-banner">Refresh failed: ${esc(d.detail || 'Unknown error')}</div>`;
+      }
+    } catch (e) {
+      document.getElementById('today-content').innerHTML =
+        `<div class="error-banner">Refresh failed: ${esc(e.message)}</div>`;
+    } finally {
+      btn.disabled = false;
+      icon.classList.remove('spin');
+    }
+  }
+
+  // ── History ───────────────────────────────────────────────────────────
+  async function loadHistory() {
+    historyLoaded = true;
+    const listEl = document.getElementById('date-list');
+    try {
+      const res  = await fetch('/api/history');
+      const data = await res.json();
+      if (!data.dates.length) {
+        listEl.innerHTML = `<div style="color:var(--txt3);font-size:.82rem;padding:.3rem">No history yet</div>`;
+        return;
+      }
+      listEl.innerHTML = data.dates
+        .map(d => `<div class="date-item" data-date="${d}" onclick="loadDateNews('${d}')">${fmtDate(d)}</div>`)
+        .join('');
+    } catch (e) {
+      listEl.innerHTML = `<div style="color:var(--red);font-size:.82rem">Error: ${esc(e.message)}</div>`;
+    }
+  }
+
+  async function loadDateNews(dateStr) {
+    document.querySelectorAll('.date-item').forEach(el =>
+      el.classList.toggle('active', el.dataset.date === dateStr));
+    const contentEl = document.getElementById('history-content');
+    contentEl.innerHTML = `<div class="state-msg"><span class="loader"></span>Loading…</div>`;
+    try {
+      const res  = await fetch(`/api/news/${dateStr}`);
+      const data = await res.json();
+      historyArticles = data.articles || [];
+      activeCategoryHistory = 'All';
+      renderHistoryContent();
+    } catch (e) {
+      contentEl.innerHTML = `<div class="error-banner">Failed: ${esc(e.message)}</div>`;
+    }
+  }
+
+  // ── Init ──────────────────────────────────────────────────────────────
+  document.getElementById('dateBadge').textContent = new Date().toLocaleDateString('en-US',
+    { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+  loadToday();
+</script>
+</body>
+</html>
